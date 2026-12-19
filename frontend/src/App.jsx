@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { Icon, Navigation, PageHeading, ServiceStatus } from './Workspace.jsx'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
 const WATCH_STORAGE_KEY = 'paper-reading-assistant.watch-fields.v1'
@@ -411,7 +412,13 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const handleHash = () => setViewMode(window.location.hash === '#workbench' ? 'workbench' : 'inbox')
+    const handleHash = () => {
+      const tab = window.location.hash.slice(1)
+      const inWorkbench = ['workbench', 'reading', 'analysis'].includes(tab)
+      setViewMode(inWorkbench ? 'workbench' : 'inbox')
+      if (inWorkbench) setDrawerTab(tab === 'workbench' ? 'list' : tab)
+    }
+    handleHash()
     window.addEventListener('hashchange', handleHash)
     window.addEventListener('popstate', handleHash)
     return () => {
@@ -576,8 +583,10 @@ function App() {
   function openWorkbench(tab = drawerTab) {
     setDrawerTab(tab)
     setViewMode('workbench')
-    if (window.location.hash !== '#workbench') {
-      window.history.pushState(null, '', '#workbench')
+    if (viewMode !== 'workbench' || tab !== drawerTab) window.scrollTo(0, 0)
+    const hash = tab === 'list' ? '#workbench' : '#' + tab
+    if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash)
     }
   }
 
@@ -1192,70 +1201,54 @@ function App() {
   const sortText = sortLabel(watchDraft.sortBy)
   const timeText = timePresetLabel(watchDraft.timePreset)
   const watchScopeText = watchDraft.sourceMode === 'preprint'
-    ? `将从 arXiv 获取${timeText}内与“${watchDraft.fieldName || '关注领域'}”相关的预印本。`
+    ? `arXiv 预印本 · ${timeText} · 每次最多 ${watchDraft.maxResults} 篇 · `
     : watchDraft.sourceMode === 'hybrid'
-      ? `将先查 Semantic Scholar 的 ${selectedVenues.join(', ')} 论文；若顶会源限流或超时，会用 arXiv 补充并标为“arXiv 补充”。`
-      : `将只查 Semantic Scholar 中 ${selectedVenues.join(', ')} 的${timeText}会议论文；遇到 1 request/s 限流时请稍后重试，不会自动混入 arXiv。`
+      ? `${timeText} · 优先检索 ${selectedVenues.join('、')}，允许 arXiv 补充 · `
+      : `${timeText} · 仅检索 ${selectedVenues.join('、')} 的会议论文 · `
+
+  const current = viewMode === 'inbox' ? 'inbox' : drawerTab
+  function navigate(section) {
+    if (section === 'inbox') {
+      returnToInbox()
+      window.scrollTo(0, 0)
+    } else openWorkbench(section)
+  }
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div>
-          <p className="eyebrow">AI Paper Assistant</p>
-          <h1>论文阅读助手</h1>
-          <p className="subtle">追踪论文，送入工作台分析。</p>
-        </div>
-
-        <div className="guide-panel">
-          <strong>使用流程</strong>
-          <ol>
-            <li>选择关注领域并获取论文</li>
-            <li>把候选论文加入工作台</li>
-            <li>在工作台完成排序、精读和综述</li>
-          </ol>
-        </div>
-
+        <Navigation current={current} count={papers.length} pulse={drawerPulse} onNavigate={navigate} />
         <div className="focus-panel">
           <div className="panel-title">
             <strong>关注领域</strong>
             <InfoTip text="这里显示用户正在长期追踪的研究领域。每个领域可以包含一组关键词，右侧收件箱会把多次获取到的论文自动合并去重。" />
           </div>
-          <div className="focus-list">
+          <div className="focus-list" role="group" aria-label="关注领域">
             {watchTopics.map((rawTopic) => {
               const topic = normalizeWatchTopic(rawTopic)
               const latestRun = topic.runs?.[0]
               return (
                 <button className="focus-item" key={topic.id} onClick={() => scrollToTopic(topic)}>
                   <span>{topic.fieldName || topic.query}</span>
-                  <small>{topic.totalCount || topic.papers?.length || 0} 篇 · {topic.newCount || 0} new · {latestRun ? sourceLabel(latestRun.sourceMode) : '尚未获取'}</small>
+                  <small>{topic.totalCount || topic.papers?.length || 0} 篇 · 新增 {topic.newCount || 0} · {latestRun ? sourceLabel(latestRun.sourceMode) : '尚未获取'}</small>
                 </button>
               )
             })}
-            {!watchTopics.length && <span className="focus-empty">右侧获取论文后会显示关注领域。</span>}
+            {!watchTopics.length && <span className="focus-empty">获取论文后，关注的领域会出现在这里。</span>}
           </div>
         </div>
-        <button onClick={() => openWorkbench('list')}>打开工作台</button>
-
-        <div className="health">
-          <strong>服务状态</strong>
-          <span>{health?.status || 'checking'}</span>
-          <span>Embedding: {health?.embedding_model_loaded ? 'ready' : 'loading'}</span>
-          <span>LLM: {health?.llm_configured ? 'Kimi/OpenAI API configured' : 'missing key'}</span>
-          <span>Semantic Scholar: {health?.semantic_scholar_configured ? 'key configured' : 'missing key'}</span>
-          <span>Network: 建议连接 VPN 后使用</span>
-        </div>
+        <ServiceStatus health={health} error={error} />
       </aside>
 
-      <main className={viewMode === 'workbench' ? 'workbench-main' : ''}>
-        <header className="topbar">
-          <div>
-            <p className="eyebrow">{viewMode === 'workbench' ? 'Reading Workspace' : 'Paper Tracking'}</p>
-            <h2>{viewMode === 'workbench' ? '工作台' : '论文追踪收件箱'}</h2>
-          </div>
-          <div className="topbar-actions">
-            <div className="status-pill">{refreshingWatch || loading || '就绪'}</div>
-          </div>
-        </header>
+      <main>
+        <PageHeading
+          current={current}
+          busy={refreshingWatch || loading}
+          stats={[['关注领域', watchTopics.length], ['收录论文', trackedPaperCount], ['本次新增', trackedNewCount]]}
+          paperCount={papers.length}
+          selectedCount={selectedIds.length}
+          onUpload={openManualUpload}
+        />
 
         {error && <div className="error">{error}</div>}
 
@@ -1264,14 +1257,14 @@ function App() {
             <section className="section watch-section">
               <div className="section-title">
                 <div className="title-with-tip">
-                    <h3>论文追踪收件箱</h3>
-                  <InfoTip text="顶会论文依赖 Semantic Scholar API Key，免费额度约 1 request/s；如遇限流可稍后重试，或切换 arXiv 预印本。" />
+                  <Icon name="sliders" />
+                  <h3>追踪设置</h3>
+                  <InfoTip text="会议论文来自 Semantic Scholar。遇到限流时可稍后重试，或选择 arXiv 预印本。" />
                 </div>
-                <div className="watch-summary">
-                  <span>{watchTopics.length} 领域</span>
-                  <span>{trackedPaperCount} papers</span>
-                  <span>{trackedNewCount} new</span>
-                </div>
+                <button className="secondary inline-action" onClick={() => refreshWatch(watchTopics, '更新全部关注领域')}
+                  disabled={!watchTopics.length || Boolean(refreshingWatch)} title="按每个关键词最近一次的来源、会议和时间范围更新">
+                  <Icon name="refresh" size={15} />全部更新
+                </button>
               </div>
 
               <div className="watch-form">
@@ -1288,8 +1281,8 @@ function App() {
                   </label>
                 )}
                 <label className="field-query">
-                  <span className="label-title">关键词组</span>
-                  <input value={watchDraft.query} onChange={(event) => updateTopicDraft('query', event.target.value)} />
+                  <span className="label-title">关键词组 <small>逗号或换行分隔</small></span>
+                  <textarea rows="2" value={watchDraft.query} onChange={(event) => updateTopicDraft('query', event.target.value)} />
                 </label>
                 <label className="field-source">
                   <span className="label-title">论文来源</span>
@@ -1325,18 +1318,18 @@ function App() {
                     {Object.entries(TIME_PRESETS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
                   </select>
                 </label>
-                <div className="watch-form-actions">
-                  <button onClick={addWatchTopic} disabled={Boolean(refreshingWatch)}>{refreshingWatch ? '刷新中' : '获取并更新该领域'}</button>
-                  <button onClick={() => refreshWatch(watchTopics, '更新全部关注领域')} disabled={!watchTopics.length || Boolean(refreshingWatch)} title="按每个关键词最近一次的来源、会议和时间范围重新获取最新论文。">{refreshingWatch ? '刷新中' : '更新全部关注领域'}</button>
-                </div>
-                <div className="watch-help">
-                  <strong>当前范围</strong>
-                  <span>{watchScopeText} 排序方式：{sortText}。</span>
-                  {refreshingWatch && <span>正在获取：{refreshingWatch}</span>}
+                <div className="watch-form-footer">
+                  <div className="watch-help" aria-live="polite">
+                    {refreshingWatch ? '正在获取 ' + refreshingWatch : watchScopeText + sortText}
+                  </div>
+                  <button onClick={addWatchTopic} disabled={Boolean(refreshingWatch)}>
+                    <Icon name="search" size={17} />{refreshingWatch ? '刷新中' : '获取并更新该领域'}
+                  </button>
                 </div>
               </div>
+            </section>
 
-              <div className="watch-list">
+            <section className="watch-list" aria-label="追踪结果">
                 {watchTopics.map((rawTopic) => {
                   const topic = normalizeWatchTopic(rawTopic)
                   const topicRefresh = refreshingTopics[topic.id]
@@ -1353,14 +1346,14 @@ function App() {
                   <article className={`watch-topic ${topicRefresh ? 'refreshing' : ''}`} key={topic.id} id={topicAnchorId(topic)}>
                     <div className="watch-topic-head">
                       <div>
-                    <h4>{topic.fieldName || topic.query}</h4>
+                        <h4>{topic.fieldName || topic.query}</h4>
                         <p>关键词：{topic.query}</p>
                       </div>
-                    <div className="watch-actions">
-                        <span className="new-pill">{topic.newCount || 0} NEW</span>
+                      <div className="watch-actions">
+                        <span className="new-pill">新增 {topic.newCount || 0}</span>
                         <button className="inline-action" onClick={() => refreshWatch([topic], `刷新 ${topic.query}`)} disabled={Boolean(refreshingWatch)}>{topicRefresh ? '刷新中' : '刷新'}</button>
                         <button className="inline-action secondary" onClick={() => useTopicForAnalysis(topic)} disabled={!topic.papers?.length}>用于分析</button>
-                        <button className="inline-action secondary" onClick={() => clearSeenIds(topic)} title="只重置 NEW 演示状态，不删除论文。">重置 NEW 标记</button>
+                        <button className="inline-action secondary" onClick={() => clearSeenIds(topic)} title="只重置 NEW 演示状态，不删除论文。">重置新增标记</button>
                         <button className="inline-action danger" onClick={() => removeWatchTopic(topic.id)}>移除</button>
                       </div>
                     </div>
@@ -1426,31 +1419,26 @@ function App() {
                   )
                 })}
                 {!watchTopics.length && (
-                  <div className="empty-state">
-                    <strong>先添加一个关注领域</strong>
-                    <span>例如输入 `large language model agent` 或 `bert`，选择 `arXiv 预印本` 可以最快演示；选择 `顶会论文` 会使用 Semantic Scholar。</span>
-                    <span>首次刷新作为 baseline 收录，不会把所有论文都标成 NEW；后续更新才突出新增论文。</span>
+                  <div className="section first-run">
+                    <div className="first-icon"><Icon name="inbox" size={26} /></div>
+                    <div>
+                      <h3>从一个研究方向开始</h3>
+                      <p>选择下方领域即可填入关键词。首次获取会建立论文列表，之后更新时标出新增论文。</p>
+                      <div className="suggestions">
+                        {Object.entries(FIELD_PRESETS).filter(([key]) => key !== 'CUSTOM').map(([key, preset]) => (
+                          <button key={key} aria-pressed={key === watchDraft.fieldPreset}
+                            onClick={() => updateTopicDraft('fieldPreset', key)}>{preset.label}</button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
-              </div>
             </section>
 
             <TracePanel trace={trace} visibleTrace={visibleTrace} traceExpanded={traceExpanded} setTraceExpanded={setTraceExpanded} />
           </>
         ) : (
           <section className="workbench-page">
-            <div className="workbench-page-head">
-              <div>
-                <h3>工作台</h3>
-                <span>{papers.length} 篇论文 · {selectedIds.length} 已选</span>
-              </div>
-            </div>
-            <div className="workbench-tabs">
-              <button className={drawerTab === 'list' ? 'active' : ''} onClick={() => setDrawerTab('list')}>论文列表</button>
-              <button className={drawerTab === 'reading' ? 'active' : ''} onClick={() => setDrawerTab('reading')}>单篇精读</button>
-              <button className={drawerTab === 'analysis' ? 'active' : ''} onClick={() => setDrawerTab('analysis')}>多论文分析</button>
-            </div>
-
             {drawerTab === 'list' && (
               <div className="workbench-pane">
                 <div className="section-title">
@@ -1477,7 +1465,11 @@ function App() {
                       pdfJob={pdfJobs[paper.id]}
                     />
                   ))}
-                  {!visiblePapers.length && <div className="empty-state"><strong>工作台还是空的</strong><span>从收件箱点击“加入工作台”后，论文会出现在这里。</span></div>}
+                  {!visiblePapers.length && <div className="empty-state">
+                    <Icon name="list" size={28} /><strong>还没有加入论文</strong>
+                    <span>从收件箱挑选论文，或直接上传 PDF 开始精读。</span>
+                    <button className="secondary" onClick={() => navigate('inbox')}>前往收件箱</button>
+                  </div>}
                 </div>
               </div>
             )}
@@ -1486,89 +1478,103 @@ function App() {
               <div className="workbench-pane">
                 <div className="section-title">
                   <div className="title-with-tip">
-                    <h3>单篇论文精读</h3>
+                    <h3>论文与阅读笔记</h3>
                     <InfoTip text="结构化总结、Reviewer 和问答都调用当前 .env 配置的 Kimi/OpenAI-compatible API；没有开放 PDF 时可手动上传 PDF。" />
-                  </div>
-                  <div className="button-row">
-                    <button className="upload" onClick={() => uploadInputRef.current?.click()}>上传 PDF</button>
                   </div>
                 </div>
                 {uploaded ? (
                   <div className="upload-info">
                     <strong>{uploaded.filename}</strong>
                     <span>{uploaded.page_count} 页</span>
-                    <span>{uploaded.chunk_count} chunks</span>
+                    <span>{uploaded.chunk_count} 个文本块</span>
                     <span>{uploaded.char_count} 字符</span>
                     <PaperLinkBar paper={uploaded.sourcePaper} />
                   </div>
                 ) : (
-                  <div className="empty-state"><strong>还没有解析论文</strong><span>点击论文行里的“解析 PDF”，或上传本地 PDF 后继续总结、Reviewer 和问答。</span></div>
+                  <div className="empty-state reading-start">
+                    <div className="first-icon"><Icon name="reading" size={25} /></div>
+                    <strong>选择想要精读的论文</strong>
+                    <span>从工作台解析在线 PDF，或上传文字版 PDF。扫描件需要先做 OCR。</span>
+                    <button onClick={() => navigate('list')} className="secondary">从工作台选择</button>
+                  </div>
                 )}
-                <div className="button-row">
-                  <button onClick={() => runLlmJob('summary', Boolean(summary))} disabled={!uploaded || summaryRunning}>{summary ? '重新生成总结' : '结构化总结'}{summaryRunning ? ` · ${llmJobs.summary?.elapsedSeconds || 0}s` : ''}</button>
-                  <button onClick={() => runLlmJob('reviewer', Boolean(reviewer))} disabled={!uploaded || reviewerRunning}>{reviewer ? '重新生成 Reviewer' : 'Reviewer 视角'}{reviewerRunning ? ` · ${llmJobs.reviewer?.elapsedSeconds || 0}s` : ''}</button>
-                </div>
-                <ResultPanel title="结构化总结" content={summary} job={llmJobs.summary} mode="rendered" empty="解析 PDF 后生成结构化总结。">
-                  {summary && (
-                    <VisualAssetGallery
-                      paperId={uploaded?.paper_id}
-                      assets={visualAssets}
-                    />
-                  )}
-                </ResultPanel>
-                <ResultPanel title="Reviewer 分析" content={reviewer} job={llmJobs.reviewer} mode="rendered" empty="解析 PDF 后生成 Reviewer 分析。" />
+                {uploaded && <>
+                  <div className="button-row">
+                    <button onClick={() => runLlmJob('summary', Boolean(summary))} disabled={!uploaded || summaryRunning}>{summary ? '重新生成总结' : '结构化总结'}{summaryRunning ? ` · ${llmJobs.summary?.elapsedSeconds || 0}s` : ''}</button>
+                    <button onClick={() => runLlmJob('reviewer', Boolean(reviewer))} disabled={!uploaded || reviewerRunning}>{reviewer ? '重新生成 Reviewer' : 'Reviewer 视角'}{reviewerRunning ? ` · ${llmJobs.reviewer?.elapsedSeconds || 0}s` : ''}</button>
+                  </div>
+                  <ResultPanel title="结构化总结" content={summary} job={llmJobs.summary} mode="rendered" empty="解析 PDF 后生成结构化总结。">
+                    {summary && (
+                      <VisualAssetGallery
+                        paperId={uploaded?.paper_id}
+                        assets={visualAssets}
+                      />
+                    )}
+                  </ResultPanel>
+                  <ResultPanel title="Reviewer 分析" content={reviewer} job={llmJobs.reviewer} mode="rendered" empty="解析 PDF 后生成 Reviewer 分析。" />
 
-                <div className="qa-panel">
-                  <div className="section-title">
-                    <div className="title-with-tip">
-                      <h3>论文问答（已解析 PDF）</h3>
-                      <InfoTip text="系统先从已解析 PDF 中检索依据片段，再调用 Kimi/OpenAI-compatible API 回答。" />
+                  <div className="qa-panel">
+                    <div className="section-title">
+                      <div className="title-with-tip">
+                        <h3>论文问答</h3>
+                        <InfoTip text="系统先从已解析 PDF 中检索依据片段，再调用 Kimi/OpenAI-compatible API 回答。" />
+                      </div>
+                      <SectionStatus job={sectionJobs.qa} now={now} />
                     </div>
-                    <SectionStatus job={sectionJobs.qa} now={now} />
-                  </div>
-                  <div className="qa-row">
-                    <input value={question} onChange={(event) => setQuestion(event.target.value)} />
-                    <button onClick={handleQa} disabled={!uploaded || Boolean(loading)}>提问</button>
-                  </div>
-                  {qaHistory.length > 0 && (
-                    <div className="qa-history-panel">
-                      <div className="section-title compact-title">
-                        <strong>问答历史</strong>
-                        <div className="button-row">
-                          <span>{qaHistory.length} 条 · 已选 {selectedQaHistory.length}</span>
-                          <button className="inline-action secondary" onClick={deleteSelectedQaHistory} disabled={!selectedQaHistory.length}>删除选中</button>
-                          <button className="inline-action danger" onClick={clearCurrentQaHistory} disabled={!qaHistory.length}>清空问答</button>
+                    <div className="qa-row">
+                      <input value={question} onChange={(event) => setQuestion(event.target.value)} />
+                      <button onClick={handleQa} disabled={!uploaded || Boolean(loading)}>提问</button>
+                    </div>
+                    {qaHistory.length > 0 && (
+                      <div className="qa-history-panel">
+                        <div className="section-title compact-title">
+                          <strong>问答历史</strong>
+                          <div className="button-row">
+                            <span>{qaHistory.length} 条 · 已选 {selectedQaHistory.length}</span>
+                            <button className="inline-action secondary" onClick={deleteSelectedQaHistory} disabled={!selectedQaHistory.length}>删除选中</button>
+                            <button className="inline-action danger" onClick={clearCurrentQaHistory} disabled={!qaHistory.length}>清空问答</button>
+                          </div>
+                        </div>
+                        <div className="qa-history-list">
+                          {qaHistory.map((item) => (
+                            <div className="qa-history-item" key={item.id}>
+                              <input
+                                type="checkbox"
+                                checked={selectedQaHistory.includes(item.id)}
+                                onChange={() => toggleQaHistory(item.id)}
+                                aria-label={`选择问答 ${item.question}`}
+                              />
+                              <button
+                                className="history-chip"
+                                onClick={() => {
+                                  setQuestion(item.question)
+                                  setQa(item.payload)
+                                }}
+                              >
+                                {item.question}
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                      <div className="qa-history-list">
-                        {qaHistory.map((item) => (
-                          <div className="qa-history-item" key={item.id}>
-                            <input
-                              type="checkbox"
-                              checked={selectedQaHistory.includes(item.id)}
-                              onChange={() => toggleQaHistory(item.id)}
-                              aria-label={`选择问答 ${item.question}`}
-                            />
-                            <button
-                              className="history-chip"
-                              onClick={() => {
-                                setQuestion(item.question)
-                                setQa(item.payload)
-                              }}
-                            >
-                              {item.question}
-                            </button>
-                          </div>
-                        ))}
+                    )}
+                    {qa && (
+                      <div className="qa-result">
+                        <MarkdownBlock content={qa.answer} mode="rendered" />
+                        {qa.evidence?.length > 0 && (
+                          <details className="qa-evidence" key={qa.question || qa.answer}>
+                            <summary>核对原文 · {qa.evidence.length} 个片段</summary>
+                            <div className="evidence-list">
+                              {qa.evidence.map((item, index) => (
+                                <EvidenceCard key={index} item={item} index={index} question={qa.question || question} />
+                              ))}
+                            </div>
+                          </details>
+                        )}
                       </div>
-                    </div>
-                  )}
-                  {qa && (
-                    <div className="qa-result">
-                      <MarkdownBlock content={qa.answer} mode="rendered" />
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                </>}
                 <div className="reading-history">
                   <div className="section-title">
                     <h3>精读记录</h3>
@@ -1592,7 +1598,7 @@ function App() {
                         />
                         <button className="reading-record-open" onClick={() => openReadingRecord(record)}>
                           <strong>{record.filename}</strong>
-                          <span>{record.page_count || 0} 页 · {record.chunk_count || 0} chunks · {record.updatedAt ? new Date(record.updatedAt).toLocaleString() : ''}</span>
+                          <span>{record.page_count || 0} 页 · {record.chunk_count || 0} 个文本块 · {record.updatedAt ? new Date(record.updatedAt).toLocaleString() : ''}</span>
                           <small>
                             {record.summary ? '总结' : '未总结'} · {record.reviewer ? 'Reviewer' : '未生成 Reviewer'} · {record.qaCount || record.qaHistory?.length || 0} 条问答
                           </small>
@@ -1611,7 +1617,7 @@ function App() {
                   <div>
                     <strong>{analysisFields.length > 1 ? '跨领域分析' : '分析范围'}</strong>
                     <span>
-                      当前使用 {analysisPapers.length} 篇论文
+                      {selectedPapers.length ? '已选' : '未勾选时使用范围内的全部论文，共'} {analysisPapers.length} 篇论文
                       {analysisFields.length > 1 ? `，来自 ${analysisFields.join('、')}。综述会按领域分组比较。` : (analysisFields[0] ? `，领域：${analysisFields[0]}。` : '。')}
                     </span>
                   </div>
@@ -1625,14 +1631,14 @@ function App() {
                     </label>
                   )}
                 </div>
-                <div className="two-column">
+                <div className={graph.nodes.length || trends ? "analysis-results" : "two-column"}>
                   <section className="analysis-block">
                     <div className="section-title">
                       <h3>研究趋势</h3>
                       <div className="button-row">
                         <SectionStatus job={sectionJobs.trends} now={now} />
                         <button className="inline-action" onClick={handleTrends} disabled={!analysisPapers.length || Boolean(loading)}>趋势分析</button>
-                        <span>{trends?.topics?.length || 0} topics</span>
+                        <span>{trends?.topics?.length || 0} 个主题</span>
                       </div>
                     </div>
                     {trends ? (
@@ -1648,7 +1654,7 @@ function App() {
                         <MarkdownBlock content={trends.llm_analysis} mode={markdownMode} />
                       </>
                     ) : (
-                      <div className="empty">将论文加入工作台后生成趋势分析。</div>
+                      <div className="empty">按标题和摘要聚类，查看主题分布与研究方向。</div>
                     )}
                   </section>
 
@@ -1661,7 +1667,7 @@ function App() {
                       <div className="button-row">
                         <SectionStatus job={sectionJobs.graph} now={now} />
                         <button className="inline-action" onClick={handleGraph} disabled={!analysisPapers.length || Boolean(loading)}>关系分析</button>
-                        <span>{graph.edges.length} edges</span>
+                        <span>{graph.edges.length} 条关联</span>
                       </div>
                     </div>
                     <GraphView graph={graph} />
@@ -1674,24 +1680,16 @@ function App() {
                     <div className="button-row">
                       <SectionStatus job={sectionJobs.literature} now={now} />
                       <button className="inline-action" onClick={handleLiteratureReview} disabled={!analysisPapers.length || Boolean(loading)}>生成综述</button>
-                      <span>{selectedPapers.length} selected</span>
+                      <span>使用 {analysisPapers.length} 篇</span>
                     </div>
                   </div>
-                  {literatureReview ? <MarkdownBlock content={literatureReview} mode={markdownMode} /> : <div className="empty">勾选工作台论文后生成综述。</div>}
+                  {literatureReview ? <MarkdownBlock content={literatureReview} mode={markdownMode} /> : <div className="empty">根据当前范围内的论文摘要与关系，整理研究方法与差异。</div>}
                 </section>
               </div>
             )}
           </section>
         )}
       </main>
-      <button
-        className={`workbench-handle ${viewMode === 'workbench' ? 'return-mode' : ''} ${drawerPulse ? 'pulse' : ''}`}
-        onClick={() => viewMode === 'workbench' ? returnToInbox() : openWorkbench('list')}
-        aria-label={viewMode === 'workbench' ? '返回收件箱' : '打开工作台'}
-      >
-        <span>{viewMode === 'workbench' ? '返回' : '工作台'}</span>
-        <strong>{viewMode === 'workbench' ? '←' : papers.length}</strong>
-      </button>
       <input ref={uploadInputRef} className="visually-hidden-file" type="file" accept="application/pdf" onChange={handleUpload} />
     </div>
   )
@@ -1745,11 +1743,11 @@ function TracePanel({ trace, visibleTrace, traceExpanded, setTraceExpanded }) {
     <section className="section trace-panel">
       <div className="section-title">
         <div className="title-with-tip">
-          <h3>Agent 执行轨迹</h3>
+          <Icon name="activity" /><h3>执行轨迹</h3>
           <InfoTip text="默认显示最新几条检索、排序、PDF 解析和 LLM 调用步骤；展开后可检查完整运行过程。" />
         </div>
         <div className="trace-actions">
-          <span>{trace.length} steps</span>
+          <span>{trace.length} 步</span>
           {trace.length > 8 && (
             <button className="inline-action secondary" onClick={() => setTraceExpanded((value) => !value)}>
               {traceExpanded ? '收起' : `展开全部 ${trace.length}`}
@@ -1757,7 +1755,8 @@ function TracePanel({ trace, visibleTrace, traceExpanded, setTraceExpanded }) {
           )}
         </div>
       </div>
-      <div className="trace-list">
+      {!trace.length && <p className="section-subtitle">获取论文后，可在这里查看检索、排序和解析的耗时与状态。</p>}
+      {!!trace.length && <div className="trace-list">
         {visibleTrace.map((step, index) => (
           <div className={`trace ${step.status}`} key={`${step.group}-${step.name}-${index}`}>
             <strong>{step.group} · {step.name}</strong>
@@ -1765,8 +1764,7 @@ function TracePanel({ trace, visibleTrace, traceExpanded, setTraceExpanded }) {
             <p>{step.detail}</p>
           </div>
         ))}
-        {!trace.length && <div className="empty-state"><strong>暂无执行轨迹</strong><span>检索论文、计算排序、解析 PDF 或生成内容后，系统会在这里留下可检查的过程记录。</span></div>}
-      </div>
+      </div>}
     </section>
   )
 }
@@ -1871,7 +1869,7 @@ function PaperCard({ paper, selected, onToggle, onIngest, onManualUpload, onRemo
   const sourceLinks = paperSourceLinks(paper)
   const scoreItems = scoreBreakdownItems(paper)
   return (
-    <article className="paper-card">
+    <article className={selected ? 'paper-card is-selected' : 'paper-card'}>
       <div className="paper-card-head">
         <div className="select-cell">
           <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`选择 ${paper.title}`} />
@@ -1914,10 +1912,13 @@ function PaperCard({ paper, selected, onToggle, onIngest, onManualUpload, onRemo
           </div>
           <div className="score-grid">
             {scoreItems.map(([label, value, tip]) => (
-              <span key={label} title={tip}>{label} {Number(value).toFixed(2)}</span>
+              <div key={label} title={tip}>
+                <span>{label}<b>{Number(value).toFixed(2)}</b></span>
+                <meter aria-label={label} min="0" max="1" value={Number(value)} />
+              </div>
             ))}
           </div>
-          <small>{paper.explanation}</small>
+          <details><summary>查看评分说明</summary><small>{paper.explanation}</small></details>
         </div>
       )}
     </article>
@@ -1931,7 +1932,7 @@ function JobStatus({ job }) {
       <span>{job.status}{job.elapsedSeconds ? ` · ${job.elapsedSeconds}s` : ''}</span>
       {job.error && <p>{job.error}</p>}
       {job.status === 'completed' && job.result?.page_count && (
-        <p>已解析：{job.result.page_count} 页，{job.result.chunk_count} chunks，可在下方精读区继续分析。</p>
+        <p>已解析：{job.result.page_count} 页，{job.result.chunk_count} 个文本块，可在下方精读区继续分析。</p>
       )}
       {job.trace?.length > 0 && (
         <div className="job-steps">
@@ -1956,6 +1957,7 @@ function SectionStatus({ job, now }) {
 }
 
 function ResultPanel({ title, content, job, mode, empty, children }) {
+  if (!job && !content) return null
   return (
     <div className="result-panel">
       <div className="result-head">
@@ -2021,14 +2023,14 @@ function EvidenceCard({ item, index, question }) {
   const [expanded, setExpanded] = useState(false)
   const text = item.text || ''
   const summary = evidenceSummary(text)
-  const showToggle = text.length > summary.length + 20
+  const showToggle = text.length > summary.length
   return (
     <div className={`evidence ${expanded ? 'expanded' : ''}`}>
       <div className="evidence-title">
         <strong>依据 {index + 1} · 第 {item.page} 页</strong>
-        <span>相关度 {item.score.toFixed(3)}</span>
+        <span>相关度 {Number.isFinite(item.score) ? item.score.toFixed(3) : '—'}</span>
       </div>
-      <p className="evidence-summary">{summary}</p>
+      {!expanded && <p className="evidence-summary">{showToggle ? summary + "…" : text}</p>}
       {expanded && <p className="evidence-full">{highlightEvidence(text, question)}</p>}
       {showToggle && (
         <button className="inline-action secondary" onClick={() => setExpanded((value) => !value)}>
@@ -2144,10 +2146,10 @@ function VisualPagePreview({ paperId, pages }) {
 }
 
 function GraphView({ graph }) {
-  if (!graph.nodes.length) return <div className="empty">先把多篇论文加入工作台，再生成关系分析；系统会展示论文之间的主题和方法相似关系。</div>
+  if (!graph.nodes.length) return <div className="empty">比较标题和摘要的语义相似度，找出方法或主题接近的论文。</div>
   const nodeTitles = Object.fromEntries(graph.nodes.map((node, index) => [node.id, `${index + 1}. ${node.title}`]))
   const width = 520
-  const height = 340
+  const height = graph.nodes.length <= 2 ? 132 : 340
   const cx = width / 2
   const cy = height / 2
   const radius = 130
@@ -2171,7 +2173,7 @@ function GraphView({ graph }) {
             return (
               <g key={node.id}>
                 <circle cx={pos.x} cy={pos.y} r="13" />
-                <text x={pos.x + 16} y={pos.y + 4}>{index + 1}</text>
+                <text x={pos.x} y={pos.y + 5} textAnchor="middle">{index + 1}</text>
                 <title>{node.title}</title>
               </g>
             )
@@ -2185,15 +2187,15 @@ function GraphView({ graph }) {
         </div>
       </div>
       <div className="edge-list">
-        <strong>Top 相似关系</strong>
+        <strong>相似论文对</strong>
         {graph.edges.slice(0, 8).map((edge, index) => (
           <div className="edge-card" key={`${edge.source}-${edge.target}`}>
             <span>关系 {index + 1} · 相似度 {edge.weight.toFixed(3)}</span>
             <p>{nodeTitles[edge.source]} ↔ {nodeTitles[edge.target]}</p>
-            <small>{edge.reason}。可用于识别同一主题簇，并辅助趋势分析和文献综述。</small>
+            {edge.reason && <small>{edge.reason}</small>}
           </div>
         ))}
-        {!graph.edges.length && <div className="empty">当前论文之间没有超过阈值的强相似关系，可降低阈值或加入更多论文。</div>}
+        {!graph.edges.length && <div className="empty">当前没有达到相似度阈值的论文对，可加入更多论文。</div>}
       </div>
     </div>
   )

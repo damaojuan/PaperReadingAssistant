@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="320" viewBox="600 0 600 320" role="img" aria-labelledby="title desc">
+  <title id="title">论文与放大镜</title>
+  <desc id="desc">深蓝色背景上，放大镜聚焦于论文中的趋势图，周围的线条连接相关论文。</desc>
+  <defs>
+    <linearGradient id="glass" x2=".9" y2="1">
+      <stop stop-color="#fffef6"/><stop offset="1" stop-color="#cbf0e6"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.1" fill="#bdeadd" opacity=".28"/>
+    </pattern>
+    <clipPath id="bounds"><rect width="1200" height="320" rx="19"/></clipPath>
+    <clipPath id="lens"><circle cx="950" cy="157" r="57"/></clipPath>
+  </defs>
+  <g clip-path="url(#bounds)">
+    <path fill="url(#grid)" d="M620 0h580v320H620z"/>
+    <g fill="none" stroke="#74d7c8">
+      <ellipse cx="932" cy="180" rx="330" ry="103" transform="rotate(-19 932 180)" opacity=".34"/>
+      <ellipse cx="930" cy="166" rx="278" ry="134" transform="rotate(26 930 166)" opacity=".28"/>
+      <path d="m630 223 92-75 54 19 48-83 172 38 80-33 61 56 89-24" stroke-width="1.6" opacity=".6"/>
+      <path d="m675 23 47 125-15 142m369-201-6 98 67-42 53 95" opacity=".55" stroke-dasharray="4 6"/>
+    </g>
+    <g fill="#89dace">
+      <circle cx="630" cy="223" r="4"/><circle cx="722" cy="148" r="7"/>
+      <circle cx="776" cy="167" r="4"/><circle cx="1076" cy="89" r="5"/>
+      <circle cx="1070" cy="187" r="3.5"/><circle cx="1137" cy="145" r="7"/>
+    </g>
+    <g fill="#f8bb54">
+      <circle cx="707" cy="290" r="4"/><circle cx="1171" cy="221" r="4"/>
+      <path d="M756 49q2 15 15 16-13 1-15 16-2-15-15-16 13-1 15-16m348 156q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12"/>
+    </g>
+    <!-- A stack of papers with a folded corner and an annotated plot. -->
+    <g transform="rotate(-12 892 165)">
+      <rect x="779" y="57" width="169" height="222" rx="9" fill="#071826" opacity=".45"/>
+      <rect x="779" y="49" width="169" height="222" rx="9" fill="#42acaa"/>
+    </g>
+    <g transform="rotate(8 893 157)">
+      <rect x="828" y="39" width="167" height="222" rx="8" fill="#89dace"/>
+    </g>
+    <g transform="rotate(-4 887 155)">
+      <path fill="#0c2533" opacity=".45" d="M813 49h148v225H801V60q0-11 12-11"/>
+      <path fill="#fbf8ed" d="M812 41h120l33 33v179q0 11-11 11H812q-11 0-11-11V52q0-11 11-11"/>
+      <path fill="#b0d5ce" d="M932 41v23q0 10 10 10h23"/>
+      <path fill="#ffc160" d="M824 41v-9h18v33l-9-6-9 6z"/>
+      <path stroke="#18394a" stroke-width="7" d="M822 81h95m-95 13h70"/>
+      <path stroke="#aec3c1" stroke-width="4" d="M822 114h112m-112 10h95m-95 10h105m-105 79h108m-108 10h84m-84 10h102"/>
+      <path fill="#ffe3a3" d="M819 207h69v11h-69z" opacity=".8"/>
+      <path fill="#c4ebe3" d="M822 149h110v48H822z"/>
+      <path fill="none" stroke="#168581" stroke-width="3.5" d="m823 188 22-21 18 8 26-15 19 9 18-16"/>
+    </g>
+    <g stroke-linecap="round">
+      <path stroke="#081b25" stroke-width="29" opacity=".4" d="m995 210 65 65"/>
+      <path stroke="#ffd278" stroke-width="17" d="m989 196 65 65"/>
+      <path stroke="#122539" stroke-width="28" d="m1012 219 51 51"/>
+      <path stroke="#347080" stroke-width="6" d="m1015 214 49 49"/>
+      <path stroke="#ffbd54" stroke-width="6" d="m1013 238 18-18"/>
+    </g>
+    <circle cx="950" cy="163" r="68" fill="#143442" opacity=".26"/>
+    <circle cx="950" cy="157" r="67" fill="#ffc263"/>
+    <circle cx="950" cy="157" r="60" fill="#163343"/>
+    <g clip-path="url(#lens)">
+      <circle cx="950" cy="157" r="57" fill="url(#glass)"/>
+      <path stroke="#9acac7" opacity=".55" d="M897 133h108m-116 25h120m-117 25h115m-82-80v111m25-116v119m25-114v110"/>
+      <path fill="#269d96" opacity=".23" d="m885 190 39-35 27 13 33-38 29 8v82H885z"/>
+      <path stroke="#106b72" stroke-width="5" fill="none" d="m885 190 39-35 27 13 33-38 29 8"/>
+      <g fill="#fffdf4" stroke="#116977" stroke-width="4">
+        <circle cx="924" cy="155" r="6"/><circle cx="951" cy="168" r="6"/>
+        <circle cx="984" cy="130" r="7" fill="#ffbd54"/>
+      </g>
+    </g>
+  </g>
+</svg>
