@@ -1,32 +1,77 @@
-# ![论文阅读助手 · Paper Reading Assistant](assets/cover.svg)
+<h1 align="center">
+  <img src="frontend/src/favicon.svg" width="36" height="36" alt="" />
+  论文阅读助手
+</h1>
 
 <p align="center">
-  <a href="#界面预览">界面预览</a>　·　
-  <a href="#快速启动">快速启动</a>　·　
-  <a href="#技术实现">技术实现</a>　·　
-  <a href="docs/usage.md">使用指南</a>　·　
-  <a href="docs/design.md">架构说明</a>
+  <strong>Paper Reading Assistant</strong><br>
+  筛选新论文，向 PDF 提问，回查原文。
 </p>
 
-**同一方向有几十篇新论文，先读哪篇？读完之后，怎样核对模型的回答？**
+<p align="center">
+  <a href="#功能演示">功能演示</a> ·
+  <a href="#快速启动">快速启动</a> ·
+  <a href="docs/design.md">技术设计</a>
+</p>
 
-论文阅读助手把论文追踪、筛选、PDF 精读和多篇对比放进同一个工作台。你可以查看每篇论文的推荐分为什么高，也可以从一次问答展开原文片段，核对页码和上下文。
+<a href="assets/screenshots/answer.png">
+  <picture>
+    <source media="(max-width: 620px)" srcset="assets/evidence-mobile.svg">
+    <img width="100%" src="assets/evidence.svg" alt="PDF 问答示例：第 3 页把候选召回率与答案准确率分开评估。点击查看问答界面。">
+  </picture>
+</a>
 
-## 界面预览
+## 功能演示
 
-| 01　追踪收件箱 | 02　论文工作台 |
-|:---|:---|
-| [![追踪领域、关键词、论文来源与时间范围](assets/screenshots/inbox.png)](assets/screenshots/inbox.png) | [![查看每篇论文的五项排序分数](assets/screenshots/ranking.png)](assets/screenshots/ranking.png) |
-| 首次获取建立论文列表，后续刷新标出新增论文。 | 查看推荐分和五项分数，勾选值得精读的论文。 |
-| **03　单篇精读** | **04　多论文分析** |
-| [![展开问答依据，核对原文与页码](assets/screenshots/answer.png)](assets/screenshots/answer.png) | [![从相似度连线定位相关论文对](assets/screenshots/analysis.png)](assets/screenshots/analysis.png) |
-| 上传 PDF，生成阅读笔记，展开回答所依据的原文。 | 比较研究主题、相似论文对和方法差异，起草综述。 |
+以 **RAG 论文追踪** 为例，展开查看界面与操作步骤。截图使用模拟数据。
 
-点击图片可查看原图。上图为新版前端在模拟接口下的截图，论文、分数和回答仅作演示。另见[手机布局](assets/screenshots/mobile.png)与[早期版本的 PDF 图表总结](assets/screenshots/pdf-reading-summary.png)。
+<details>
+<summary><strong>01　追踪新论文</strong>　按主题标记新增</summary>
+
+支持 arXiv 和 Semantic Scholar。在「追踪收件箱」选择「自然语言处理」，输入 `retrieval augmented generation`，选择「arXiv 预印本」，点击「获取并更新该领域」。首次获取建立论文列表，后续刷新会合并去重。
+
+![按关键词设置论文来源、时间范围和排序方式](assets/screenshots/inbox.png)
+
+[查看手机布局](assets/screenshots/mobile.png) · [会议论文与混合检索](docs/usage.md#从收件箱开始)
+
+</details>
+
+<details>
+<summary><strong>02　决定先读哪篇</strong>　查看五项评分</summary>
+
+点击「用于分析」，在工作台选择「计算排序」。示例中第一篇论文的推荐分为 **0.671**，主要来自语义相关性和代码线索。引用量在这次评分中贡献为零。
+
+![论文工作台中的五项评分条和展开说明](assets/screenshots/ranking.png)
+
+[查看排序权重与计算方式](docs/design.md#为什么这篇论文排在前面)
+
+</details>
+
+<details>
+<summary><strong>03　核对模型回答</strong>　按页码查原文</summary>
+
+上传文字版 PDF，或从工作台点击「解析 PDF」。在「单篇精读」中提问后，展开「核对原文」，逐句检查回答能否从检索片段中得到支持。
+
+![展开第 3 页的问答依据，查看英文原文和相关度](assets/screenshots/answer.png)
+
+[查看检索与过滤逻辑](docs/design.md#一次-pdf-问答如何找到依据) · [早期版本的图表总结示例](assets/screenshots/pdf-reading-summary.png)
+
+</details>
+
+<details>
+<summary><strong>04　对比多篇论文</strong>　找相似研究，写综述</summary>
+
+勾选待比较的论文，打开「多论文分析」。先用「关系分析」定位相似论文对，再按需生成趋势解读和综述草稿。图中的连线代表标题与摘要相似，不能用来判断谁引用了谁。
+
+![通过关系图编号对照论文标题和相似度](assets/screenshots/analysis.png)
+
+[查看多论文分析的输入范围](docs/design.md#怎样比较多篇论文)
+
+</details>
 
 ## 快速启动
 
-需要 Git 和 Docker Compose。在终端中运行以下命令。
+准备好 Git 和 Docker Compose。**无需 LLM 密钥**即可追踪预印本、排序、解析 PDF 和查看论文关系。
 
 ~~~bash
 git clone https://github.com/damaojuan/PaperReadingAssistant.git
@@ -35,77 +80,23 @@ cp .env.example .env
 docker compose up --build
 ~~~
 
-打开 [论文阅读助手](http://localhost:3000)，在 [服务状态](http://localhost:8000/api/health) 查看模型是否已加载。首次启动会下载向量模型，完成后前端才会启动。
-
-**先试试无需 LLM 密钥的流程。** 选择「自然语言处理」，把关键词改为 `retrieval augmented generation`，选择「arXiv 预印本」，点击「获取并更新该领域」。选择「用于分析」后，进入工作台计算排序，再去「多论文分析」查看关系图。获取论文需要联网。
-
-| 想做什么 | 如何配置 |
-|---|---|
-| 获取预印本、计算推荐分、解析文字版 PDF、比较论文相似度 | 直接使用默认配置，向量模型在本地运行 |
-| 追踪会议论文 | 建议配置 `SEMANTIC_SCHOLAR_API_KEY`。只有混合模式会用 arXiv 补充会议检索 |
-| 生成总结、审稿意见、问答、趋势分析和综述 | 在本地 `.env` 中配置 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`，修改后运行 `docker compose up -d --force-recreate backend` |
-| 辅助识别架构图和结果表 | 图像筛选单独请求 `kimi-k2.6`，需要服务端支持该模型。筛选不可用时尝试本地候选 |
-
-> **数据与费用**　使用生成式功能时，所选服务商可能收到论文内容、问题和候选图表，并可能计费。请先确认论文允许外发。密钥只填在本地环境文件中，不要写入前端或提交到 Git。
-
-## 技术实现
-
-**React + Vite** 负责交互和本地阅读历史，**FastAPI** 负责检索、文档处理与模型调用。Docker Compose 启动前后端，Nginx 将 `/api/` 请求转发给后端。
-
-### 为什么这篇论文排在前面
-
-[排序器](backend/app/ranker.py) 用标题和摘要计算五个维度的加权分。界面分别展示各维度，便于判断一篇论文是更贴合主题，还是因为较新而排在前面。
-
-| 语义相关性 | 新近性 | 关键词覆盖 | 引用量 | 代码线索 |
-|---:|---:|---:|---:|---:|
-| 42% | 22% | 14% | 12% | 10% |
-
-语义相关性和引用量在当前候选集内做最小值与最大值归一化，因此不同批次的总分不宜直接比较。代码线索来自标题或摘要中的关键词，不能证明代码已经开源。
-
-### 一次 PDF 问答如何找到依据
-
-1. [解析与切分](backend/app/pdf_parser.py) 按页提取文字，每块最多 1,200 个字符，相邻块重叠 180 个字符，保留页码。
-2. [语义检索](backend/app/embeddings.py) 用 `all-MiniLM-L6-v2` 编码问题和文本块。前端默认请求 4 个片段，后端先检索最多 12 个候选。
-3. [证据筛选](backend/app/analysis.py) 尝试排除短片段、目录和参考文献等噪声。如果全部被滤掉，会回退到原候选。
-4. [问答接口](backend/app/main.py) 将最多 4 个片段交给模型，返回回答和检索依据。点击「核对原文」可查看页码、相关度和片段内容。
-
-**阅读时要注意**，问答从已索引的文本中检索。结构化总结和 Reviewer 分析分别读取前 12 和前 14 个文本块，长论文后半部分的实验可能被遗漏。扫描件需先做 OCR。
-
-### 怎样比较多篇论文
-
-[分析模块](backend/app/analysis.py) 按标题与摘要的向量相似度建立连线。前端使用 0.38 的阈值。连线表示内容相似，不能据此判断论文之间的引用关系。综述最多使用前 15 篇论文的摘要节选和 20 条关系，适合作为查阅原文前的草稿。
-
-## 本地开发
+首次启动需下载向量模型。[后端就绪](http://localhost:8000/api/health)后[打开工作台](http://localhost:3000)。
 
 <details>
-<summary>展开查看前后端分别启动的命令</summary>
+<summary><strong>如何启用 PDF 问答、总结和综述？</strong></summary>
 
-从项目根目录打开两个终端。后端推荐 Python 3.11。以下为 Bash 示例，确保已在项目根目录准备好 `.env`。
+在项目根目录的 `.env` 中填写 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`，然后运行 `docker compose up -d --force-recreate backend`。
 
-~~~bash
-python3.11 -m venv backend/.venv
-source backend/.venv/bin/activate
-python -m pip install -r backend/requirements.txt
-python -m uvicorn app.main:app --app-dir backend --reload --port 8000
-~~~
-
-前端使用 Node.js 和 npm。开发模式需要明确指定 API 地址。
-
-~~~bash
-cd frontend
-npm ci
-VITE_API_BASE=http://localhost:8000 npm run dev
-~~~
-
-PowerShell 可在 `frontend` 目录中运行以下命令。
-
-~~~powershell
-$env:VITE_API_BASE = "http://localhost:8000"
-npm run dev
-~~~
-
-打开 [Vite 开发页面](http://localhost:5173)。构建前端使用 `npm run build`。
+生成式功能可能将问题、论文片段和候选图表发送给服务商并产生费用。请先确认论文允许外发，密钥只保存在本地。图表筛选会另行尝试调用 `kimi-k2.6`。详见[配置与排错](docs/usage.md)。
 
 </details>
 
-关注领域、已见论文、工作台和阅读历史保存在浏览器中。PDF 文本及索引保存在后端内存中，服务重启后可能需要重新解析。详见[使用与排错](docs/usage.md)、[项目设计](docs/design.md)和[迭代记录](docs/iteration.md)。
+## 实现要点
+
+前端使用 **React + Vite**，后端使用 **FastAPI**。向量检索在本地运行，问答与总结通过 OpenAI 兼容接口生成。
+
+- **[论文排序](backend/app/ranker.py)**　综合语义相关性、新近性、关键词覆盖、引用量和代码线索，得分适合同批比较。
+- **[PDF 问答](backend/app/main.py)**　按页切分文本，从最多 12 个候选中选出至多 4 个片段，回答附原文和页码。
+- **[长文阅读](backend/app/analysis.py)**　总结只读前 12 个文本块，审稿分析只读前 14 个。后文实验需另行核对。
+
+[使用指南](docs/usage.md) · [本地开发](docs/usage.md#本地开发) · [模块说明](docs/design.md#核心模块) · [迭代记录](docs/iteration.md)

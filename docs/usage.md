@@ -53,5 +53,34 @@
 | 启动后暂时无法打开前端 | 用 `docker compose logs backend` 检查模型加载和网络连接。前端会等待后端健康检查通过。 |
 | 后端状态显示 `llm_configured=false` | 检查是否仍在使用密钥占位符。确认配置后重新创建后端容器。 |
 | 论文源限流或超时 | 稍后重试。暂时不限定会议时，可改选 arXiv。 |
-| 本地开发时请求返回 HTML | 在 Vite 启动前设置 `VITE_API_BASE=http://localhost:8000`，参见[开发命令](../README.md#本地开发)。 |
+| 本地开发时请求返回 HTML | 在 Vite 启动前设置 `VITE_API_BASE=http://localhost:8000`，参见[开发命令](#本地开发)。 |
 | 历史记录可见但无法继续提问 | 浏览器存储关注领域、工作台和历史记录，后端内存保存 PDF 索引。服务重启后请重新解析原文。 |
+
+## 本地开发
+
+从项目根目录打开两个终端。后端推荐 Python 3.11。以下为 Bash 示例，确保已在项目根目录准备好 `.env`。
+
+~~~bash
+python3.11 -m venv backend/.venv
+source backend/.venv/bin/activate
+python -m pip install -r backend/requirements.txt
+python -m uvicorn app.main:app --app-dir backend --reload --port 8000
+~~~
+
+前端使用 Node.js 和 npm。开发模式需要明确指定 API 地址。
+
+~~~bash
+cd frontend
+npm ci
+VITE_API_BASE=http://localhost:8000 npm run dev
+~~~
+
+PowerShell 用户可以在 `frontend` 目录中执行以下命令。
+
+~~~powershell
+npm ci
+$env:VITE_API_BASE = "http://localhost:8000"
+npm run dev
+~~~
+
+打开 [Vite 开发页面](http://localhost:5173)。构建前端使用 `npm run build`。
